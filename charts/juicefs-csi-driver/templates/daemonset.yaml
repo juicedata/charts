@@ -216,7 +216,7 @@ spec:
         - --csi-address=$(ADDRESS)
         - --kubelet-registration-path=$(DRIVER_REG_SOCK_PATH)
         - --v={{ index .Values.node "node-driver-registrar" "logLevel" }}
-        {{- if gt .Values.sidecars.nodeDriverRegistrarImage.tag "v2.4.0" }}
+        {{- if semverCompare ">2.4.0" .Values.sidecars.nodeDriverRegistrarImage.tag }}
         - --health-port={{ index .Values.node "node-driver-registrar" "healthPort" }}
         ports:
           - containerPort: {{ index .Values.node "node-driver-registrar" "healthPort" }}
