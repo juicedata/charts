@@ -1,0 +1,21 @@
+{{- if and .Values.criticalPodsQuota.enabled (ne .Release.Namespace "kube-system") }}
+# Lets pods with the system critical priority classes run in the release namespace on clusters that only admit
+# them in kube-system or under a matching ResourceQuota, such as GKE.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: juicefs-csi-critical-pods
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "juicefs-csi.labels" . | nindent 4 }}
+spec:
+  hard:
+    pods: {{ .Values.criticalPodsQuota.pods | quote }}
+  scopeSelector:
+    matchExpressions:
+    - operator: In
+      scopeName: PriorityClass
+      values:
+      - system-node-critical
+      - system-cluster-critical
+{{- end }}

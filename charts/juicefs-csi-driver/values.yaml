@@ -161,6 +161,14 @@ dnsConfig: {}
 #   nameservers:
 #     - 169.254.169.253
 
+# CSI Controller, CSI Node and Mount Pods use the system-cluster-critical / system-node-critical priority classes.
+# Some clusters, such as GKE, only admit pods of these classes in kube-system, or in namespaces that have a
+# ResourceQuota scoped to them. This creates such a quota in the release namespace; it limits the pod count only
+# and is not rendered when installing in kube-system.
+criticalPodsQuota:
+  enabled: true
+  pods: "100000"
+
 serviceAccount:
   controller:
     # Specifies whether a service account of controller should be created
@@ -416,7 +424,8 @@ dashboard:
     # Additional HTTPRoute rules/paths (similar in purpose to ingress.hosts[].paths).
     # Use this to define custom matches, filters, or backends for the dashboard HTTPRoute.
     extraRules: []
-  priorityClassName: system-node-critical
+  # PriorityClass name for the dashboard pod, none by default since the dashboard is not critical to mounts
+  priorityClassName: ""
   envs: []
 
   updateStrategy:
