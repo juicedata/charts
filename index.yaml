@@ -2478,6 +2478,28 @@ entries:
     version: 0.8.1
   juicefs-operator:
   - apiVersion: v2
+    appVersion: 0.10.1
+    created: "2026-12-08T10:30:45.799922528Z"
+    description: A Helm chart for JuiceFS Cache Group Operator
+    digest: 4880e3b7e684517a85fcca765e9be37a7d465467c061b11ad1b4ff2634ba5cf1
+    home: https://github.com/juicedata/juicefs-operator
+    icon: https://s.juicefs.com/static/jfs/logo.svg
+    keywords:
+    - juicefs
+    - csi
+    - cache group
+    maintainers:
+    - email: team@juicedata.io
+      name: Juicedata Inc.
+      url: https://juicefs.com
+    name: juicefs-operator
+    sources:
+    - https://github.com/juicedata/juicefs-operator
+    type: application
+    urls:
+    - https://github.com/juicedata/charts/releases/download/helm-chart-juicefs-operator-0.10.1/juicefs-operator-0.10.1.tgz
+    version: 0.10.1
+  - apiVersion: v2
     appVersion: 0.10.0
     created: "2026-11-20T08:38:31.570625878Z"
     description: A Helm chart for JuiceFS Cache Group Operator
@@ -3509,4 +3531,4 @@ entries:
     urls:
     - https://github.com/juicedata/charts/releases/download/helm-chart-juicefs-s3-gateway-0.2.0/juicefs-s3-gateway-0.2.0.tgz
     version: 0.2.0
-generated: "2026-11-20T08:38:31.571013555Z"
+generated: "2026-12-08T10:30:45.800161069Z"
