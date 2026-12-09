@@ -48,6 +48,9 @@ spec:
       securityContext: {{ toYaml .Values.dashboard.podSecurityContext | nindent 8 }}
       {{- end }}    
       serviceAccountName: {{ include "juicefs-csi.dashboard.serviceAccountName" . }}
+      {{- with .Values.dashboard.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
