@@ -1,0 +1,317 @@
+{{- if and .Values.controller.enabled .Values.serviceAccount.controller.create -}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "juicefs-csi.controller.serviceAccountName" . }}
+  namespace:  {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "juicefs-csi.labels" . | nindent 4 }}
+  {{- with .Values.serviceAccount.controller.annotations }}
+  annotations:
+    {{- tpl (toYaml .) $ | nindent 4 }}
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: juicefs-csi-external-provisioner-role
+  labels:
+    {{- include "juicefs-csi.labels" . | nindent 4 }}
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - persistentvolumes
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - delete
+  - patch
+- apiGroups:
+  - ""
+  resources:
+  - persistentvolumeclaims
+  - persistentvolumeclaims/status
+  verbs:
+  - get
+  - list
+  - watch
+  - update
+  - patch
+- apiGroups:
+  - storage.k8s.io
+  resources:
+  - storageclasses
+  verbs:
+  - get
+  - list
+  - watch
+{{- if .Values.snapshot.enabled }}
+- apiGroups:
+  - snapshot.storage.k8s.io
+  resources:
+  - volumesnapshots
+  - volumesnapshotcontents
+  - volumesnapshotclasses
+  verbs:
+  - get
+  - list
+  - watch
+  - update
+  - patch
+- apiGroups:
+  - snapshot.storage.k8s.io
+  resources:
+  - volumesnapshots/status
+  - volumesnapshotcontents/status
+  verbs:
+  - update
+  - patch
+{{- end }}
+- apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - list
+  - watch
+  - create
+  - update
+  - patch
+- apiGroups:
+  - storage.k8s.io
+  resources:
+  - csinodes
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - nodes
+  verbs:
+  - get
+  - list
+  - watch
+{{- $sidecarMode := or (contains "sidecar" .Values.mountMode) (contains "serverless" .Values.mountMode) }}
+# Secrets outside the release namespace:
+# - get: secrets referenced by StorageClass / PV (provision, delete, expand)
+# - patch: secretFinalizer on the user secret
+# - list/watch/update: secret controller refreshes initconfig in the user secret (cacheClientConf)
+# - create/update: sidecar webhook writes the mount secret into the app namespace
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - get
+  - patch
+  {{- if .Values.controller.cacheClientConf }}
+  - list
+  - watch
+  {{- end }}
+  {{- if or .Values.controller.cacheClientConf $sidecarMode }}
+  - update
+  {{- end }}
+  {{- if $sidecarMode }}
+  - create
+  {{- end }}
+# Pods and jobs are cached cluster wide by the controller manager; writes stay in the release namespace.
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+    - apps
+  resources:
+    - daemonsets
+    - replicasets
+  verbs:
+    - get
+    - list
+{{- if $sidecarMode }}
+- apiGroups:
+    - ""
+  resources:
+    - pods/exec
+  verbs:
+    - '*'
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    {{- include "juicefs-csi.labels" . | nindent 4 }}
+  name: juicefs-csi-provisioner-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: juicefs-csi-external-provisioner-role
+subjects:
+- kind: ServiceAccount
+  name: {{ include "juicefs-csi.controller.serviceAccountName" . }}
+  namespace: {{ .Release.Namespace | quote }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: juicefs-csi-controller-role
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "juicefs-csi.labels" . | nindent 4 }}
+rules:
+# mount pods, their secrets and the jobs (subdir create/delete, cache clean, canary) live in the release namespace
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - ""
+  resources:
+  - pods/log
+  verbs:
+  - get
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - create
+  - update
+  - delete
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - create
+  - update
+  - patch
+  - delete
+# csi-resizer and csi-snapshotter always run with --leader-election in the pod namespace
+- apiGroups:
+    - coordination.k8s.io
+  resources:
+    - leases
+  verbs:
+    - get
+    - watch
+    - list
+    - delete
+    - update
+    - create
+- apiGroups:
+    - ""
+  resources:
+    - endpoints
+  verbs:
+    - get
+    - list
+    - watch
+    - create
+    - update
+    - patch
+{{- if .Values.controller.leaderElection.enabled }}
+- apiGroups:
+    - ""
+  resources:
+    - configmaps
+  verbs:
+    - get
+    - watch
+    - list
+    - delete
+    - update
+    - create
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: juicefs-csi-controller-binding
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "juicefs-csi.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: juicefs-csi-controller-role
+subjects:
+- kind: ServiceAccount
+  name: {{ include "juicefs-csi.controller.serviceAccountName" . }}
+  namespace: {{ .Release.Namespace | quote }}
+{{- $leNamespace := .Values.controller.leaderElection.leaderElectionNamespace }}
+{{- if and .Values.controller.leaderElection.enabled $leNamespace (ne $leNamespace .Release.Namespace) }}
+---
+# juicefs controller and csi-provisioner elect the leader in leaderElectionNamespace
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: juicefs-csi-controller-leader-election
+  namespace: {{ $leNamespace | quote }}
+  labels:
+    {{- include "juicefs-csi.labels" . | nindent 4 }}
+rules:
+- apiGroups:
+    - coordination.k8s.io
+  resources:
+    - leases
+  verbs:
+    - get
+    - watch
+    - list
+    - delete
+    - update
+    - create
+- apiGroups:
+    - ""
+  resources:
+    - configmaps
+    - endpoints
+  verbs:
+    - get
+    - watch
+    - list
+    - delete
+    - update
+    - create
+    - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: juicefs-csi-controller-leader-election
+  namespace: {{ $leNamespace | quote }}
+  labels:
+    {{- include "juicefs-csi.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: juicefs-csi-controller-leader-election
+subjects:
+- kind: ServiceAccount
+  name: {{ include "juicefs-csi.controller.serviceAccountName" . }}
+  namespace: {{ .Release.Namespace | quote }}
+{{- end }}
+{{- end }}

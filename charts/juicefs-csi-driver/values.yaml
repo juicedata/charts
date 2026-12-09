@@ -177,7 +177,8 @@ serviceAccount:
     # The name of the service account to use
     name: "juicefs-csi-node-sa"
   dashboard:
-    # Specifies whether a service account of dashboard should be created
+    # Specifies whether a service account of dashboard should be created.
+    # Also used by `kubectl jfs batch` upgrade jobs when dashboard.enabled is false; set to false to skip creating it altogether.
     create: true
     # Annotations to add to the service account
     annotations: {}
